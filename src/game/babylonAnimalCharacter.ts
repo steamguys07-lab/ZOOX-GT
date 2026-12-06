@@ -1,4 +1,5 @@
 import {
+  AbstractMesh,
   AnimationGroup,
   AssetContainer,
   Color3,
@@ -9,6 +10,7 @@ import {
   Scene,
   SceneLoader,
   ShadowGenerator,
+  Skeleton,
   StandardMaterial,
   TransformNode,
   Vector3,
@@ -38,8 +40,10 @@ export interface BabylonAnimalRig {
   animGroups: Map<string, AnimationGroup>;
   procLimbs?: ProcLimbs;
   activeClip: string;
+  pendingClip?: { name: string; speedRatio: number };
   rollPhase: number;
-  meshes: Mesh[];
+  meshes: AbstractMesh[];
+  modelLoaded: boolean;
   disposed: boolean;
   readyPromise: Promise<void>;
   setHidden?: (hidden: boolean) => void;
@@ -154,7 +158,7 @@ function buildProceduralAnimalRig(
   uid: string,
   characterId: string,
   accentColor: string,
-  meshes: Mesh[],
+  meshes: AbstractMesh[],
   mats: (PBRMaterial | StandardMaterial)[],
   shadowGen?: ShadowGenerator | null,
 ): ProcLimbs {
@@ -611,7 +615,8 @@ export function buildBabylonAnimalRig(
   modelHolder.parent = bodyPivot;
 
   const animGroups = new Map<string, AnimationGroup>();
-  const meshes: Mesh[] = [];
+  const meshes: AbstractMesh[] = [];
+  const skeletons: Skeleton[] = [];
   const mats: (PBRMaterial | StandardMaterial)[] = [];
 
   const def = getAnimalDef(skin?.characterId);
@@ -719,6 +724,7 @@ export function buildBabylonAnimalRig(
     activeClip: '',
     rollPhase: 0,
     meshes,
+    modelLoaded: false,
     disposed: false,
     readyPromise,
     setHidden: (hidden: boolean) => {
@@ -734,6 +740,10 @@ export function buildBabylonAnimalRig(
         ag.dispose();
       }
       rig.animGroups.clear();
+      for (const sk of skeletons) {
+        sk.dispose();
+      }
+      skeletons.length = 0;
       root.dispose(false, false);
       for (const m of meshes) {
         if (!m.isDisposed()) m.dispose();
@@ -753,6 +763,7 @@ export function buildBabylonAnimalRig(
       mats,
       shadowGen,
     );
+    rig.modelLoaded = true;
     resolveReady();
     return rig;
   }
@@ -764,21 +775,26 @@ export function buildBabylonAnimalRig(
       const instantiated = container.instantiateModelsToScene(
         (name) => `${uid}_${name}`,
         false,
-        { doNotInstantiate: false },
+        { doNotInstantiate: true },
       );
 
+      for (const sk of instantiated.skeletons) {
+        skeletons.push(sk);
+      }
+
       const glbWrapper = new TransformNode(`${uid}_glb_norm`, scene);
-      glbWrapper.parent = modelHolder;
-      const glbMeshes: Mesh[] = [];
+      const glbMeshes: AbstractMesh[] = [];
 
       for (const rNode of instantiated.rootNodes) {
         rNode.parent = glbWrapper;
         const childMeshes = rNode.getChildMeshes(false);
         for (const cm of childMeshes) {
-          if (cm instanceof Mesh) {
+          if (cm instanceof AbstractMesh) {
             meshes.push(cm);
             glbMeshes.push(cm);
-            applyCartoonOutline(cm, 0.022);
+            if (cm instanceof Mesh) {
+              applyCartoonOutline(cm, 0.022);
+            }
             if (shadowGen) {
               shadowGen.addShadowCaster(cm, false);
             }
@@ -791,25 +807,18 @@ export function buildBabylonAnimalRig(
         }
       }
 
-      for (const ag of instantiated.animationGroups) {
-        const cleanName = ag.name.replace(`${uid}_`, '');
-        ag.stop();
-        animGroups.set(cleanName, ag);
-      }
+      const computeTreeWorldMatrices = (node: TransformNode | AbstractMesh) => {
+        node.computeWorldMatrix(true);
+        for (const child of node.getChildren()) {
+          if (child instanceof TransformNode || child instanceof AbstractMesh) {
+            computeTreeWorldMatrices(child);
+          }
+        }
+      };
 
-      const idle = animGroups.get('idle');
-      if (idle) {
-        idle.start(true, 1.0);
-        rig.activeClip = 'idle';
-      }
-
-      // Normalize height & ground pivot uniformly across all GLBs.
-      // Center X/Z using mesh centroids / upper torso so long horizontal tails (like fox.glb)
-      // never shift the animal forward/backward out of frame compared to the other pilots.
-      modelHolder.computeWorldMatrix(true);
-      glbWrapper.computeWorldMatrix(true);
-      const invHolder = new Matrix();
-      modelHolder.getWorldMatrix().invertToRef(invHolder);
+      // Normalize height & ground pivot in detached unscaled world space so ancestor
+      // scaling (e.g. driverRig.root or modelHolder pose scaling) never skews bounds.
+      computeTreeWorldMatrices(glbWrapper);
 
       let minX = Infinity;
       let maxX = -Infinity;
@@ -825,14 +834,13 @@ export function buildBabylonAnimalRig(
         const bi = cm.getBoundingInfo();
         if (!bi) continue;
         for (const v of bi.boundingBox.vectorsWorld) {
-          const lv = Vector3.TransformCoordinates(v, invHolder);
-          if (lv.x < minX) minX = lv.x;
-          if (lv.x > maxX) maxX = lv.x;
-          if (lv.y < minY) minY = lv.y;
-          if (lv.y > maxY) maxY = lv.y;
-          if (lv.z < minZ) minZ = lv.z;
-          if (lv.z > maxZ) maxZ = lv.z;
-          upperPts.push(lv);
+          if (v.x < minX) minX = v.x;
+          if (v.x > maxX) maxX = v.x;
+          if (v.y < minY) minY = v.y;
+          if (v.y > maxY) maxY = v.y;
+          if (v.z < minZ) minZ = v.z;
+          if (v.z > maxZ) maxZ = v.z;
+          upperPts.push(v.clone());
         }
       }
 
@@ -863,6 +871,31 @@ export function buildBabylonAnimalRig(
         );
       }
 
+      glbWrapper.parent = modelHolder;
+      const ancestors: TransformNode[] = [];
+      let anc = modelHolder.parent;
+      while (anc && anc instanceof TransformNode) {
+        ancestors.push(anc);
+        anc = anc.parent;
+      }
+      for (let i = ancestors.length - 1; i >= 0; i--) {
+        ancestors[i].computeWorldMatrix(true);
+      }
+      modelHolder.computeWorldMatrix(true);
+      computeTreeWorldMatrices(glbWrapper);
+
+      for (const ag of instantiated.animationGroups) {
+        const cleanName = ag.name.replace(`${uid}_`, '');
+        ag.stop();
+        animGroups.set(cleanName, ag);
+      }
+
+      const initialClip = rig.pendingClip?.name || 'idle';
+      const initialSpeed = rig.pendingClip?.speedRatio ?? 1.0;
+      rig.pendingClip = undefined;
+      switchClip(rig, initialClip, initialSpeed);
+
+      rig.modelLoaded = glbMeshes.length > 0;
       resolveReady();
     })
     .catch((err) => {
@@ -878,6 +911,7 @@ export function buildBabylonAnimalRig(
           mats,
           shadowGen,
         );
+        rig.modelLoaded = true;
       }
       resolveReady();
     });
@@ -886,7 +920,10 @@ export function buildBabylonAnimalRig(
 }
 
 function switchClip(rig: BabylonAnimalRig, clipName: string, speedRatio = 1.0): void {
-  if (rig.animGroups.size === 0) return;
+  if (rig.animGroups.size === 0) {
+    rig.pendingClip = { name: clipName, speedRatio };
+    return;
+  }
   const resolved = rig.animGroups.has(clipName)
     ? clipName
     : rig.animGroups.has('idle')

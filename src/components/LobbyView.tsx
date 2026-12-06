@@ -117,6 +117,9 @@ const LobbyViewInner: React.FC<LobbyViewProps> = ({
   const maxBots = Math.max(0, room.maxPlayers - room.members.length);
   const activeBots = isCarChaos ? Math.min(maxBots, Math.max(0, ccCfg.botCount ?? 0)) : 0;
   const totalParticipants = room.members.length + activeBots;
+  const readyCount = room.members.filter((m) => m.ready).length;
+  const allMembersReady = room.members.length > 0 && readyCount === room.members.length;
+  const canStartMatch = totalParticipants >= 2 && (room.isPublic || allMembersReady);
   const disabledSet = new Set<CarPowerupKind>(ccCfg.disabledPowerups || []);
   const botDifficulty: BotDifficulty = ccCfg.botDifficulty || 'medium';
   const weather: CircuitWeather = ccCfg.weather || 'sunny';
@@ -373,12 +376,23 @@ const LobbyViewInner: React.FC<LobbyViewProps> = ({
           {isHost && (
             <button
               type="button"
-              disabled={totalParticipants < 2}
+              disabled={!canStartMatch}
               onClick={onStartMatch}
+              title={
+                totalParticipants < 2
+                  ? 'Servono almeno 2 piloti per avviare la gara'
+                  : !room.isPublic && !allMembersReady
+                    ? 'Nella lobby privata tutti devono essere pronti'
+                    : undefined
+              }
               className="game-btn game-btn-yellow flex-[1.2] py-2 sm:py-3 compact-h:py-1.5 rounded-xl font-display text-sm sm:text-base font-extrabold uppercase text-stroke-sm flex items-center justify-center gap-2 disabled:opacity-50"
             >
               <Play className="w-5 h-5 fill-current" />
-              <span>Inizia</span>
+              <span>
+                {!room.isPublic && !allMembersReady
+                  ? `Attesa (${readyCount}/${room.members.length})`
+                  : 'Inizia'}
+              </span>
             </button>
           )}
         </div>

@@ -157,10 +157,13 @@ function loadCachedProfile(): PlayerProfile | null {
         ...(Array.isArray(parsed.unlockedCosmetics) ? parsed.unlockedCosmetics : []),
       ]),
     );
-    const skin = parsed.equippedSkin?.characterId
+    const skinDef = parsed.equippedSkin?.characterId
+      ? getAnimalDef(parsed.equippedSkin.characterId)
+      : null;
+    const skin = skinDef
       ? {
-          characterId: parsed.equippedSkin.characterId,
-          bodyColor: getAnimalDef(parsed.equippedSkin.characterId).accentColor,
+          characterId: skinDef.id,
+          bodyColor: skinDef.accentColor,
         }
       : { ...DEFAULT_SKIN };
     let coins = typeof parsed.coins === 'number' ? parsed.coins : 2000;

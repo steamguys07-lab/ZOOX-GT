@@ -1,4 +1,9 @@
-import { CarModelId, WorldId } from '../shared/types.ts';
+import {
+  CarModelId,
+  getCarGearProfile,
+  getCarPhysicsSpec,
+  WorldId,
+} from '../shared/types.ts';
 
 function readStoredVolume(key: string, fallback: number): number {
   try {
@@ -280,6 +285,8 @@ class SoundEngine {
   private smoothRpm = 0.14;
   private prevThrottle = 0;
   private lastExhaustPopMs = 0;
+  private lastGearShiftAudioMs = 0;
+  private shiftDipUntilMs = 0;
   private lastBrakeSfxMs = 0;
   private lastCollisionSfxMs = 0;
   private visibilityHooked = false;
@@ -778,44 +785,65 @@ class SoundEngine {
     }
 
     const absSpeed = Math.min(72, Math.abs(speed));
-    const speedRatio = Math.min(1, absSpeed / 54);
     const thr = Math.max(0, Math.min(1, throttle));
+    const nowMs = performance.now();
 
-    const gearThresholds = [0, 10.5, 20.0, 29.8, 39.2, 49.0, 72];
-    const maxGear = profile.gears;
+    const spec = getCarPhysicsSpec(modelId);
+    const gearProfile = getCarGearProfile(modelId);
+    const gearThresholds = gearProfile.upThresholds.map((frac) => frac * spec.topSpeedMs);
+    const speedRatio = Math.min(1, absSpeed / Math.max(30, spec.topSpeedMs * 1.15));
+    const maxGear = gearProfile.gears;
+
+    const prevGear = this.currentGear;
+    let nextGear = prevGear;
     if (typeof physicsGear === 'number') {
-      const targetGear = physicsGear === -1 ? 1 : Math.max(1, Math.min(maxGear, physicsGear));
-      if (targetGear > this.currentGear && thr > 0.15 && !profile.isElectricOrHover) {
-        this.playNoiseBurst(0.055, 'lowpass', 300, 105, 1.0, 0.07);
-      }
-      this.currentGear = targetGear;
+      nextGear = physicsGear === -1 ? 1 : Math.max(1, Math.min(maxGear, physicsGear));
     } else {
-      if (this.currentGear < maxGear && absSpeed > gearThresholds[this.currentGear] + 1.4 && thr > 0.25) {
-        this.currentGear += 1;
-        if (!profile.isElectricOrHover) {
-          this.playNoiseBurst(0.055, 'lowpass', 300, 105, 1.0, 0.07);
-        }
-      } else if (this.currentGear > 1 && absSpeed < gearThresholds[this.currentGear - 1] - 1.8) {
-        this.currentGear -= 1;
+      const hyst = spec.topSpeedMs * 0.055;
+      if (nextGear < maxGear && absSpeed > gearThresholds[nextGear] && thr > 0.15) {
+        nextGear += 1;
+      } else if (nextGear > 1 && absSpeed < Math.max(0, gearThresholds[nextGear - 1] - hyst)) {
+        nextGear -= 1;
       }
-      if (absSpeed < 1.5) this.currentGear = 1;
+      if (absSpeed < 1.2) nextGear = 1;
     }
 
-    const gLow = Math.max(0, gearThresholds[this.currentGear - 1] - 3);
-    const gHigh = gearThresholds[this.currentGear];
-    const gearSpan = Math.max(4, gHigh - gLow);
+    const gLow = gearThresholds[nextGear - 1] * 0.72;
+    const gHigh = Math.max(gLow + 4, gearThresholds[nextGear]);
     const inGearFrac = profile.isElectricOrHover
       ? speedRatio
-      : Math.max(0, Math.min(1, (absSpeed - gLow) / gearSpan));
+      : Math.max(0, Math.min(1, (absSpeed - gLow) / (gHigh - gLow)));
 
     const targetRpm = Math.min(
       1,
-      0.13 + inGearFrac * 0.72 + thr * 0.14 + (turbo ? 0.11 : 0),
+      0.14 + inGearFrac * 0.72 + thr * 0.13 + (turbo ? 0.1 : 0),
     );
-    this.smoothRpm += (targetRpm - this.smoothRpm) * 0.22;
+
+    if (nextGear !== prevGear) {
+      if (nextGear > prevGear && thr > 0.12 && absSpeed > 3.0) {
+        if (nowMs - this.lastGearShiftAudioMs > 180) {
+          this.lastGearShiftAudioMs = nowMs;
+          this.shiftDipUntilMs = nowMs + 95;
+          this.playGearShiftSound(true, modelId, profile);
+        }
+        if (!profile.isElectricOrHover) {
+          this.smoothRpm = Math.min(this.smoothRpm, Math.max(0.28, targetRpm + 0.05));
+        }
+      } else if (nextGear < prevGear && absSpeed > 5.0) {
+        if (nowMs - this.lastGearShiftAudioMs > 220) {
+          this.lastGearShiftAudioMs = nowMs;
+          this.playGearShiftSound(false, modelId, profile);
+        }
+        if (!profile.isElectricOrHover) {
+          this.smoothRpm = Math.max(this.smoothRpm, Math.min(0.84, targetRpm + 0.08));
+        }
+      }
+      this.currentGear = nextGear;
+    }
+
+    this.smoothRpm += (targetRpm - this.smoothRpm) * 0.24;
 
     // Deceleration exhaust crackle (combustion models) or turbo blow-off flutter
-    const nowMs = performance.now();
     if (
       profile.backfireChance > 0 &&
       this.prevThrottle > 0.45 &&
@@ -833,26 +861,33 @@ class SoundEngine {
 
     const baseFreq = profile.idleHz + this.smoothRpm * profile.rpmSpanHz + (turbo ? 12 : 0);
 
-    this.engineCombustionOsc?.frequency.setTargetAtTime(baseFreq, now, 0.045);
-    this.engineHarmonicOsc?.frequency.setTargetAtTime(baseFreq * profile.harmRatio, now, 0.045);
-    this.engineSubOsc?.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.045);
+    this.engineCombustionOsc?.frequency.setTargetAtTime(baseFreq, now, 0.036);
+    this.engineHarmonicOsc?.frequency.setTargetAtTime(baseFreq * profile.harmRatio, now, 0.036);
+    this.engineSubOsc?.frequency.setTargetAtTime(baseFreq * 0.5, now, 0.036);
 
     const filterFreq =
       profile.filterBaseHz + this.smoothRpm * profile.filterSpanHz + thr * 190 + (turbo ? 150 : 0);
-    this.engineBodyFilter?.frequency.setTargetAtTime(filterFreq, now, 0.05);
+    this.engineBodyFilter?.frequency.setTargetAtTime(filterFreq, now, 0.04);
+
+    const isShiftingDip = !profile.isElectricOrHover && nowMs < this.shiftDipUntilMs;
+    const shiftGainMult = isShiftingDip ? 0.56 : 1.0;
 
     const isIdle = absSpeed < 1.5 && thr < 0.08;
-    const engLevel = isIdle
-      ? (profile.isHover ? 0.056 : 0.046)
-      : 0.068 + this.smoothRpm * 0.082 + thr * 0.038 + (turbo ? 0.022 : 0);
-    this.engineGain?.gain.setTargetAtTime(engLevel, now, 0.055);
+    const engLevel =
+      (isIdle
+        ? profile.isHover
+          ? 0.056
+          : 0.046
+        : 0.068 + this.smoothRpm * 0.082 + thr * 0.038 + (turbo ? 0.022 : 0)) * shiftGainMult;
+    this.engineGain?.gain.setTargetAtTime(engLevel, now, isShiftingDip ? 0.02 : 0.055);
 
     const exFreq = profile.exhaustFreqBase + this.smoothRpm * 195 + (turbo ? 160 : 0);
-    this.engineExhaustFilter?.frequency.setTargetAtTime(exFreq, now, 0.06);
+    this.engineExhaustFilter?.frequency.setTargetAtTime(exFreq, now, 0.045);
     const exLevel =
       (isIdle ? 0.015 : 0.028 + speedRatio * 0.05 + thr * 0.025 + (turbo ? 0.03 : 0)) *
-      profile.exhaustGainScale;
-    this.engineExhaustGain?.gain.setTargetAtTime(exLevel, now, 0.06);
+      profile.exhaustGainScale *
+      (isShiftingDip ? 0.65 : 1.0);
+    this.engineExhaustGain?.gain.setTargetAtTime(exLevel, now, isShiftingDip ? 0.02 : 0.06);
 
     // Hover car emits smooth plasma wind wash when braking/drifting instead of rubber screech
     const scrubIntensity =
@@ -925,6 +960,96 @@ class SoundEngine {
     this.activeEngineModelId = null;
     this.smoothRpm = 0.14;
     this.prevThrottle = 0;
+    this.lastGearShiftAudioMs = 0;
+    this.shiftDipUntilMs = 0;
+  }
+
+  private playGearShiftSound(
+    isUpshift: boolean,
+    modelId: CarModelId,
+    profile: CarEngineAudioProfile,
+  ): void {
+    if (this.muted || this.sfxVolume <= 0.01) return;
+    const ctx = this.ctx;
+    if (!ctx || ctx.state !== 'running' || !this.sfxGain) return;
+    const now = ctx.currentTime;
+
+    if (profile.isElectricOrHover) {
+      // Clean futuristic relay/inverter step
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'triangle';
+      const startHz = isUpshift ? 320 : 250;
+      const endHz = isUpshift ? 210 : 340;
+      osc.frequency.setValueAtTime(startHz, now);
+      osc.frequency.exponentialRampToValueAtTime(endHz, now + 0.07);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.linearRampToValueAtTime(0.055 * this.sfxVolume, now + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.075);
+      osc.connect(gain);
+      gain.connect(this.sfxGain);
+      osc.start(now);
+      osc.stop(now + 0.08);
+      return;
+    }
+
+    // 1) Mechanical transmission linkage thump / clutch engagement
+    const clunkOsc = ctx.createOscillator();
+    const clunkGain = ctx.createGain();
+    clunkOsc.type = 'triangle';
+    clunkOsc.frequency.setValueAtTime(isUpshift ? 135 : 110, now);
+    clunkOsc.frequency.exponentialRampToValueAtTime(52, now + 0.055);
+    clunkGain.gain.setValueAtTime(0.001, now);
+    clunkGain.gain.linearRampToValueAtTime((isUpshift ? 0.11 : 0.075) * this.sfxVolume, now + 0.006);
+    clunkGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.065);
+    clunkOsc.connect(clunkGain);
+    clunkGain.connect(this.sfxGain);
+    clunkOsc.start(now);
+    clunkOsc.stop(now + 0.07);
+
+    // 2) Short crisp mechanical gate click
+    this.playNoiseBurst(0.032, 'bandpass', isUpshift ? 820 : 620, 480, 1.8, isUpshift ? 0.085 : 0.055);
+
+    // 3) Exhaust shift bark / sport pop (stronger on performance & race cars)
+    if (isUpshift) {
+      const sportBark =
+        modelId === 'vortex_gt' ||
+        modelId === 'race' ||
+        modelId === 'race_future' ||
+        modelId === 'sedan_sports' ||
+        modelId === 'hatchback_sports' ||
+        modelId === 'police';
+      this.playNoiseBurst(
+        sportBark ? 0.085 : 0.065,
+        'lowpass',
+        sportBark ? 340 : 250,
+        130,
+        1.15,
+        sportBark ? 0.125 : 0.085,
+        0.018,
+      );
+    } else {
+      // Subtle rev-match throttle blip on downshift
+      const blipOsc = ctx.createOscillator();
+      const blipFilter = ctx.createBiquadFilter();
+      const blipGain = ctx.createGain();
+      blipOsc.type = 'sawtooth';
+      const f0 = profile.idleHz + profile.rpmSpanHz * 0.42;
+      const f1 = profile.idleHz + profile.rpmSpanHz * 0.68;
+      blipOsc.frequency.setValueAtTime(f0, now);
+      blipOsc.frequency.exponentialRampToValueAtTime(f1, now + 0.045);
+      blipOsc.frequency.exponentialRampToValueAtTime(f0 * 1.12, now + 0.11);
+      blipFilter.type = 'lowpass';
+      blipFilter.frequency.setValueAtTime(profile.filterBaseHz + 360, now);
+      blipGain.gain.setValueAtTime(0.001, now);
+      blipGain.gain.linearRampToValueAtTime(0.075 * this.sfxVolume, now + 0.02);
+      blipGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.115);
+      blipOsc.connect(blipFilter);
+      blipFilter.connect(blipGain);
+      blipGain.connect(this.sfxGain);
+      blipOsc.start(now);
+      blipOsc.stop(now + 0.12);
+    }
   }
 
   public playJump(): void {

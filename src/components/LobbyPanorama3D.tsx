@@ -51,13 +51,29 @@ const LobbyPanorama3DInner: React.FC<LobbyPanorama3DProps> = ({
   const onReadyRef = useRef(onReady);
   onReadyRef.current = onReady;
   const effQuality = getEffectiveQuality(quality);
+  const normalizedCar = normalizeCarConfig(carConfig || DEFAULT_CAR_CONFIG);
+  const carKey = `${normalizedCar.modelId}_${normalizedCar.bodyColor}_${normalizedCar.paintFinish}_${normalizedCar.wheelId}_${normalizedCar.rimColor}_${normalizedCar.spoilerId}_${normalizedCar.decalId}_${normalizedCar.trailId}_${skin.characterId}_${skin.bodyColor || ''}_${effQuality}`;
+
+  const latestPropsRef = useRef({
+    skin,
+    normalizedCar,
+    effQuality,
+    carKey,
+  });
+  latestPropsRef.current = {
+    skin,
+    normalizedCar,
+    effQuality,
+    carKey,
+  };
 
   useEffect(() => {
     const container = containerRef.current;
     if (!container) return;
 
+    const init = latestPropsRef.current;
     const isSoft = detectSoftwareGlCached();
-    preloadAnimalGlb(skin.characterId);
+    preloadAnimalGlb(init.skin.characterId);
     const canvas = document.createElement('canvas');
     canvas.style.width = '100%';
     canvas.style.height = '100%';
@@ -169,23 +185,38 @@ const LobbyPanorama3DInner: React.FC<LobbyPanorama3DProps> = ({
     shadowPlane.material = shMat;
     shadowPlane.isPickable = false;
 
-    const initialCar = normalizeCarConfig(carConfig || DEFAULT_CAR_CONFIG);
-    lastBuiltCarKeyRef.current = `${initialCar.modelId}_${initialCar.bodyColor}_${initialCar.paintFinish}_${initialCar.wheelId}_${initialCar.rimColor}_${initialCar.spoilerId}_${initialCar.decalId}_${initialCar.trailId}_${skin.characterId}_${skin.bodyColor || ''}_${effQuality}`;
+    const initialCar = init.normalizedCar;
+    const initialSkin = init.skin;
+    const initialQuality = init.effQuality;
     const initialRig = buildBabylonCarRig(
       scene,
       initialCar,
-      skin,
+      initialSkin,
       null,
       'home_showcase_car',
       {
-        lowDetail: effQuality === 'low',
-        disableOutlines: effQuality !== 'high',
+        lowDetail: initialQuality === 'low',
+        disableOutlines: initialQuality !== 'high',
       },
     );
     initialRig.root.position.set(0, 0.02, 0.02);
     initialRig.root.scaling.setAll(0.92);
     initialRig.root.rotation.y = 0.28;
     carRigRef.current = initialRig;
+    lastBuiltCarKeyRef.current = init.carKey;
+    initialRig.updateState({
+      speed: 0,
+      steer: 0,
+      drifting: false,
+      turboTimer: 0,
+      shieldTimer: 0,
+      hitTimer: 0,
+      repairTimer: 0,
+      destroyedTimer: 0,
+      invulnTimer: 0,
+      time: 0,
+      dt: 0.016,
+    });
     engine.resize();
     scene.render();
 
@@ -202,6 +233,21 @@ const LobbyPanorama3DInner: React.FC<LobbyPanorama3DProps> = ({
       new Promise<void>((res) => window.setTimeout(res, 4000)),
     ]).then(() => {
       if (disposed || scene.isDisposed) return;
+      if (carRigRef.current && !carRigRef.current.disposed) {
+        carRigRef.current.updateState({
+          speed: 0,
+          steer: 0,
+          drifting: false,
+          turboTimer: 0,
+          shieldTimer: 0,
+          hitTimer: 0,
+          repairTimer: 0,
+          destroyedTimer: 0,
+          invulnTimer: 0,
+          time: 0,
+          dt: 0.016,
+        });
+      }
       scene.render();
       notifyReady();
     });
@@ -263,6 +309,8 @@ const LobbyPanorama3DInner: React.FC<LobbyPanorama3DProps> = ({
       window.removeEventListener('resize', onResize);
       canvas.removeEventListener('webglcontextlost', onContextLost);
       carRigRef.current?.dispose();
+      carRigRef.current = null;
+      lastBuiltCarKeyRef.current = '';
       studioRef.current?.dispose();
       studioRef.current = null;
       scene.dispose();
@@ -282,14 +330,10 @@ const LobbyPanorama3DInner: React.FC<LobbyPanorama3DProps> = ({
     engine.setHardwareScalingLevel(1 / dpr);
   }, [effQuality]);
 
-  const normalizedCar = normalizeCarConfig(carConfig || DEFAULT_CAR_CONFIG);
-  const carKey = `${normalizedCar.modelId}_${normalizedCar.bodyColor}_${normalizedCar.paintFinish}_${normalizedCar.wheelId}_${normalizedCar.rimColor}_${normalizedCar.spoilerId}_${normalizedCar.decalId}_${normalizedCar.trailId}_${skin.characterId}_${skin.bodyColor || ''}_${effQuality}`;
-
   useEffect(() => {
     const scene = sceneRef.current;
     if (!scene || scene.isDisposed) return;
     if (lastBuiltCarKeyRef.current === carKey) return;
-    lastBuiltCarKeyRef.current = carKey;
     preloadAnimalGlb(skin.characterId);
     let cancelled = false;
     const rafId = requestAnimationFrame(() => {
@@ -311,6 +355,40 @@ const LobbyPanorama3DInner: React.FC<LobbyPanorama3DProps> = ({
       rig.root.scaling.setAll(0.92);
       rig.root.rotation.y = 0.28;
       carRigRef.current = rig;
+      lastBuiltCarKeyRef.current = carKey;
+
+      rig.updateState({
+        speed: 0,
+        steer: 0,
+        drifting: false,
+        turboTimer: 0,
+        shieldTimer: 0,
+        hitTimer: 0,
+        repairTimer: 0,
+        destroyedTimer: 0,
+        invulnTimer: 0,
+        time: 0,
+        dt: 0.016,
+      });
+      scene.render();
+
+      void (rig.driverRig?.readyPromise ?? Promise.resolve()).then(() => {
+        if (cancelled || rig.disposed || scene.isDisposed) return;
+        rig.updateState({
+          speed: 0,
+          steer: 0,
+          drifting: false,
+          turboTimer: 0,
+          shieldTimer: 0,
+          hitTimer: 0,
+          repairTimer: 0,
+          destroyedTimer: 0,
+          invulnTimer: 0,
+          time: 0,
+          dt: 0.016,
+        });
+        scene.render();
+      });
     });
     return () => {
       cancelled = true;

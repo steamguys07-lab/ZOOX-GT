@@ -221,8 +221,10 @@ export function requestCarThumbnail(
     );
 
     try {
+      let driverLoaded = !rig.driverRig;
       if (rig.driverRig) {
-        await waitWithTimeout(rig.driverRig.readyPromise, 2200);
+        await waitWithTimeout(rig.driverRig.readyPromise, 3500);
+        driverLoaded = rig.driverRig.modelLoaded && !rig.driverRig.disposed;
       }
       rig.updateState({
         speed: 0,
@@ -243,7 +245,9 @@ export function requestCarThumbnail(
 
       const url = ctx.canvas.toDataURL('image/png');
       if (url && url.length > 200) {
-        carThumbCache.set(key, url);
+        if (driverLoaded) {
+          carThumbCache.set(key, url);
+        }
         onReady(url);
       }
     } finally {
@@ -290,7 +294,10 @@ export function requestAnimalThumbnail(
     );
 
     try {
-      await waitWithTimeout(rig.readyPromise, 2800);
+      await waitWithTimeout(rig.readyPromise, 3500);
+      if (!rig.modelLoaded || rig.disposed) {
+        return;
+      }
       updateBabylonAnimalPose(rig, 'idle', 0.2, 0.016, 0);
       await waitWithTimeout(ctx.scene.whenReadyAsync(true), 1200);
       ctx.scene.render();

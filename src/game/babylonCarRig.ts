@@ -1400,34 +1400,6 @@ export function buildBabylonCarRig(
     }
   }
 
-  // Soft headlight beams (visible while driving)
-  const beamMat = new StandardMaterial(`${uid}_beam_m`, scene);
-  beamMat.diffuseColor = Color3.FromHexString('#FFF2B0');
-  beamMat.emissiveColor = Color3.FromHexString('#FFF2B0');
-  beamMat.alpha = 0.055;
-  beamMat.disableLighting = true;
-  beamMat.backFaceCulling = false;
-  mats.push(beamMat);
-  const beams: Mesh[] = [];
-  if (!lowDetail) {
-    const hlZ = m.bodyLength * 0.5;
-    for (const side of [-1, 1]) {
-      const beam = MeshBuilder.CreateCylinder(
-        `${uid}_beam_${side}`,
-        { height: 3.2, diameterTop: 1.1, diameterBottom: 0.1, tessellation: 10, cap: Mesh.NO_CAP },
-        scene,
-      );
-      beam.rotation.x = Math.PI / 2 + 0.07;
-      beam.position.set(side * m.bodyWidth * 0.3, m.hoodY - 0.02, hlZ + 1.55);
-      beam.material = beamMat;
-      beam.parent = extrasHolder;
-      beam.isVisible = false;
-      beam.isPickable = false;
-      beams.push(beam);
-      meshes.push(beam);
-    }
-  }
-
   /* ---------------- Rig object ---------------- */
   const BRAKE_DIM = new Color3(0.56, 0.1, 0.1);
   const BRAKE_ON = new Color3(1.0, 0.16, 0.14);
@@ -1592,10 +1564,6 @@ export function buildBabylonCarRig(
           fl.position.z = m.exhaustZ - 0.04 - 0.425 * sy;
         }
       }
-
-      /* Headlight beams */
-      const moving = Math.abs(speed) > 1.5 && destroyedTimer <= 0 && lodLevel === 0;
-      for (const b of beams) b.isVisible = moving;
 
       const showTrail =
         (Math.abs(speed) > 7 || (slipRatio ?? 0) > 0.35 || drifting) && destroyedTimer <= 0 && lodLevel < 2;

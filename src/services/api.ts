@@ -1,10 +1,4 @@
-import {
-  CarChaosWirePacket,
-  createCarChaosWireCache,
-  decodeCarChaosWireSnapshot,
-  encodeCompactInput,
-  updateWireCacheFromSnapshot,
-} from '../shared/carChaosNet.ts';
+import { decodeNetFrame, encodeInputPacket } from '../shared/netcode.ts';
 import {
   CarConfig,
   CarRarity,
@@ -24,39 +18,32 @@ import {
 } from '../shared/types.ts';
 
 const TOKEN_KEY = 'chained_chaos_token';
-const CUSTOM_SERVER_URL_KEY = 'cc_server_url';
+const SERVER_URL_KEY = 'zoox_server_url';
 
 export function getConfiguredServerUrl(): string {
   try {
-    const saved = localStorage.getItem(CUSTOM_SERVER_URL_KEY);
-    if (saved && /^https?:\/\//i.test(saved.trim())) {
-      return saved.trim().replace(/\/$/, '');
-    }
+    return (localStorage.getItem(SERVER_URL_KEY) || '').trim().replace(/\/$/, '');
   } catch {
-    // ignore
+    return '';
   }
-  const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SERVER_URL;
-  if (envUrl && /^https?:\/\//i.test(envUrl.trim())) {
-    return envUrl.trim().replace(/\/$/, '');
-  }
-  return '';
 }
 
 export function setConfiguredServerUrl(url: string): void {
-  const clean = url.trim().replace(/\/$/, '');
   try {
-    if (!clean) {
-      localStorage.removeItem(CUSTOM_SERVER_URL_KEY);
-    } else {
-      localStorage.setItem(CUSTOM_SERVER_URL_KEY, clean);
-    }
+    const clean = url.trim().replace(/\/$/, '');
+    if (clean) localStorage.setItem(SERVER_URL_KEY, clean);
+    else localStorage.removeItem(SERVER_URL_KEY);
   } catch {
     // ignore
   }
 }
 
 function getHttpBase(): string {
-  return getConfiguredServerUrl();
+  const custom = getConfiguredServerUrl();
+  if (custom) return custom;
+  const envUrl = (import.meta as unknown as { env?: Record<string, string> }).env?.VITE_SERVER_URL;
+  if (envUrl) return envUrl.replace(/\/$/, '');
+  return '';
 }
 
 function getWsUrl(): string {
@@ -92,7 +79,7 @@ export class ApiNetworkError extends Error {
 }
 
 export class ApiHttpError extends Error {
-  public readonly status: number;
+  public status: number;
   constructor(status: number, message: string) {
     super(message);
     this.name = 'ApiHttpError';
@@ -179,18 +166,22 @@ async function apiFetch<T>(path: string, opts: ApiFetchOptions = {}): Promise<T>
 export const api = {
   createGuest: (
     username?: string,
-    restoreProfile?: GuestRestorePayload,
+    restoreOrTimeout?: GuestRestorePayload | number,
     timeoutMs = 5000,
-  ) =>
-    apiFetch<{ profile: PlayerProfile; token: string }>('/api/auth/guest', {
+  ) => {
+    const resolvedTimeout = typeof restoreOrTimeout === 'number' ? restoreOrTimeout : timeoutMs;
+    const restoreProfile =
+      restoreOrTimeout && typeof restoreOrTimeout === 'object' ? restoreOrTimeout : undefined;
+    return apiFetch<{ profile: PlayerProfile; token: string }>('/api/auth/guest', {
       method: 'POST',
       body: JSON.stringify({ username, restoreProfile }),
-      timeoutMs,
-    }),
-  syncGuestProfile: (restoreProfile: GuestRestorePayload, timeoutMs = 5000) =>
+      timeoutMs: resolvedTimeout,
+    });
+  },
+  syncGuestProfile: (patch: GuestRestorePayload, timeoutMs = 5000) =>
     apiFetch<{ profile: PlayerProfile }>('/api/profile/guest-sync', {
       method: 'PUT',
-      body: JSON.stringify(restoreProfile),
+      body: JSON.stringify(patch),
       timeoutMs,
     }),
   register: (username: string, password: string) =>
@@ -276,16 +267,6 @@ export const api = {
     }),
 };
 
-export interface FriendPresenceEvent {
-  playerId: string;
-  online: boolean;
-  inRoom?: boolean;
-  username?: string;
-  equippedSkin?: CharacterSkin;
-  wins?: number;
-  level?: number;
-}
-
 export interface SocketHandlers {
   onAuthed?: (playerId: string) => void;
   onRoomJoined?: (room: RoomState) => void;
@@ -295,7 +276,15 @@ export interface SocketHandlers {
   onSnapshot?: (snapshot: MatchSnapshot) => void;
   onMatchRewards?: (data: { profile: PlayerProfile; won: boolean; xpEarned: number; coinsEarned: number }) => void;
   onFriendsState?: (state: FriendsStateSnapshot) => void;
-  onFriendPresence?: (presence: FriendPresenceEvent) => void;
+  onFriendPresence?: (ev: {
+    playerId: string;
+    online: boolean;
+    inRoom?: boolean;
+    username?: string;
+    equippedSkin?: CharacterSkin;
+    wins?: number;
+    level?: number;
+  }) => void;
   onLobbyInvite?: (invite: LobbyInviteEntry) => void;
   onLobbyInvitesSync?: (invites: LobbyInviteEntry[]) => void;
   onLobbyInviteRemoved?: (inviteId: string) => void;
@@ -315,7 +304,6 @@ export class MultiplayerClient {
   private lastMsgAt = 0;
   private pingSeq = 0;
   public rttMs = 45;
-  private carChaosWireCache = createCarChaosWireCache();
 
   public connect(handlers: SocketHandlers): void {
     this.handlers = handlers;
@@ -368,6 +356,7 @@ export class MultiplayerClient {
       this.scheduleReconnect();
       return;
     }
+    ws.binaryType = 'arraybuffer';
     this.ws = ws;
     this.lastMsgAt = performance.now();
 
@@ -401,6 +390,15 @@ export class MultiplayerClient {
     ws.onmessage = (ev) => {
       if (this.ws !== ws) return;
       this.lastMsgAt = performance.now();
+      if (typeof ev.data !== 'string') {
+        // Binary state frame (30 Hz): decode and forward to the match engine
+        const frame = decodeNetFrame(ev.data as ArrayBuffer);
+        if (frame && this.snapshotListeners.size > 0) {
+          const synthetic = { netOnly: true, netFrame: frame, tick: frame.simStep } as unknown as MatchSnapshot;
+          this.snapshotListeners.forEach((fn) => fn(synthetic));
+        }
+        return;
+      }
       try {
         const msg = JSON.parse(ev.data);
         switch (msg.type) {
@@ -426,68 +424,35 @@ export class MultiplayerClient {
             this.handlers.onRoomLeft?.();
             break;
           case 'match_started':
-            this.carChaosWireCache = createCarChaosWireCache();
-            if (msg.snapshot?.carChaos) {
-              updateWireCacheFromSnapshot(this.carChaosWireCache, msg.snapshot);
-            }
             if (this.snapshotListeners.size > 0 && msg.snapshot) {
               this.snapshotListeners.forEach((fn) => fn(msg.snapshot));
             }
             this.handlers.onMatchStarted?.(msg.snapshot);
             break;
           case 'snapshot':
-            if (msg.snapshot?.carChaos) {
-              updateWireCacheFromSnapshot(this.carChaosWireCache, msg.snapshot);
-            }
             this.snapshotListeners.forEach((fn) => fn(msg.snapshot));
             this.handlers.onSnapshot?.(msg.snapshot);
             break;
-          case 'cs_snap': {
-            if (msg.d && this.carChaosWireCache.roster.size > 0) {
-              const snap = decodeCarChaosWireSnapshot(
-                msg.d as CarChaosWirePacket,
-                this.carChaosWireCache,
-              );
-              this.snapshotListeners.forEach((fn) => fn(snap));
-              this.handlers.onSnapshot?.(snap);
-            }
-            break;
-          }
           case 'match_rewards':
             this.handlers.onMatchRewards?.(msg);
             break;
           case 'friends_state':
-            if (msg.state) this.handlers.onFriendsState?.(msg.state);
+            this.handlers.onFriendsState?.(msg.state);
             break;
           case 'friend_presence':
-            this.handlers.onFriendPresence?.({
-              playerId: msg.playerId,
-              online: Boolean(msg.online),
-              inRoom: Boolean(msg.inRoom),
-              username: msg.username,
-              equippedSkin: msg.equippedSkin,
-              wins: typeof msg.wins === 'number' ? msg.wins : undefined,
-              level: typeof msg.level === 'number' ? msg.level : undefined,
-            });
+            this.handlers.onFriendPresence?.(msg);
             break;
           case 'lobby_invite':
-            if (msg.invite) this.handlers.onLobbyInvite?.(msg.invite);
+            this.handlers.onLobbyInvite?.(msg.invite);
             break;
           case 'lobby_invites_sync':
-            if (Array.isArray(msg.invites)) this.handlers.onLobbyInvitesSync?.(msg.invites);
+            this.handlers.onLobbyInvitesSync?.(msg.invites || []);
             break;
           case 'lobby_invite_removed':
-            if (typeof msg.inviteId === 'string') this.handlers.onLobbyInviteRemoved?.(msg.inviteId);
+            this.handlers.onLobbyInviteRemoved?.(msg.inviteId);
             break;
-          case 'invite_sent':
-            this.handlers.onInfoNotice?.(
-              `Invito inviato a ${msg.targetUsername || 'Amico'} (${msg.roomCode})!`,
-            );
-            break;
-          case 'lobby_invite_declined':
-            this.handlers.onInfoNotice?.(
-              `${msg.targetUsername || 'Il giocatore'} ha rifiutato l'invito.`,
-            );
+          case 'info_notice':
+            this.handlers.onInfoNotice?.(msg.message);
             break;
           case 'error':
             this.handlers.onError?.(msg.message);
@@ -526,11 +491,14 @@ export class MultiplayerClient {
   }
 
   public sendInput(input: PlayerInput): void {
-    if (Array.isArray(input.steps) && input.steps.length > 0) {
-      this.send({ type: 'cs_in', d: encodeCompactInput(input) });
-    } else {
-      this.send({ type: 'input', input });
+    if (input.steps) {
+      // Tick-addressed driving inputs go out as compact binary packets (empty = heartbeat)
+      if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+        this.ws.send(encodeInputPacket(input.steps, input.netInterpMs ?? 0));
+      }
+      return;
     }
+    this.send({ type: 'input', input });
   }
 
   public disconnect(): void {

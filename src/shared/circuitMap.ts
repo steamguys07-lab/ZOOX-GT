@@ -65,40 +65,48 @@ export interface CircuitMudZone {
 }
 
 // ============================================================================
-// GRAND PRIX SPEEDWAY SPLINE (28 smooth control points, ~6,000m per lap)
-// Plus an alternate branching Canyon & Mud Route splitting at Node 9 and
-// rejoining seamlessly at Node 16! Zero self-intersections.
+// ALPINE GRAND PRIX - nuovo tracciato (36 nodi, ~4.4 km a giro)
+// Rettilineo di partenza lungo, sweeper veloce, salita al viadotto, chicane in
+// quota, discesa verso la costa, tornante a U sud, foresta, tornante ovest e
+// parabolica finale. Scorciatoia "Gola Fangosa" tra il nodo 11 e il nodo 18.
 // ============================================================================
 const MAIN_LOOP_CONTROLS: TrackControlNode[] = [
-  { x: 0, y: 0.0, z: 230, halfWidth: 12.2 },       // 0: Main Straight Entry
-  { x: 0, y: 0.0, z: 0, halfWidth: 12.2 },         // 1: Start / Finish Line
-  { x: 0, y: 0.2, z: -275, halfWidth: 11.8 },      // 2: End of Long Start Straight
-  { x: 80, y: 2.8, z: -445, halfWidth: 11.2 },     // 3: Turn 1 High-Speed Sweeper
-  { x: 230, y: 7.5, z: -545, halfWidth: 10.8 },    // 4: Elevated Viaduct Climb
-  { x: 420, y: 10.2, z: -585, halfWidth: 10.8 },   // 5: Grand Viaduct Summit Bridge
-  { x: 615, y: 8.4, z: -530, halfWidth: 10.8 },    // 6: North-East Ridge Sweeper
-  { x: 765, y: 3.8, z: -405, halfWidth: 11.0 },    // 7: Viaduct Descent Chicane
-  { x: 830, y: 1.6, z: -245, halfWidth: 11.2 },    // 8: East Canyon Approach
-  { x: 785, y: 1.2, z: -85, halfWidth: 11.6 },     // 9: FORK SPLIT (East Coastal vs Canyon/Mud)
-  { x: 895, y: 2.4, z: 65, halfWidth: 11.0 },      // 10: East Coastal S-Bend
-  { x: 945, y: 4.6, z: 245, halfWidth: 11.0 },     // 11: Coastal Cliff Straight
-  { x: 885, y: 6.2, z: 420, halfWidth: 11.0 },     // 12: Outer Stadium Crest
-  { x: 745, y: 4.5, z: 555, halfWidth: 10.8 },     // 13: South-East Grandstand Sweeper
-  { x: 565, y: 2.2, z: 610, halfWidth: 10.8 },     // 14: Windmill Ridge Turn
-  { x: 410, y: 1.3, z: 545, halfWidth: 11.0 },     // 15: South Bridge Approach
-  { x: 295, y: 1.2, z: 615, halfWidth: 11.6 },     // 16: FORK MERGE
-  { x: 145, y: 2.4, z: 675, halfWidth: 11.0 },     // 17: South Amphitheater Bend
-  { x: -35, y: 4.8, z: 660, halfWidth: 11.0 },     // 18: Lakeside Panoramic Crest
-  { x: -205, y: 6.4, z: 585, halfWidth: 10.8 },    // 19: Twin Pines Overlook
-  { x: -365, y: 4.2, z: 465, halfWidth: 10.8 },    // 20: West Forest Sweeper
-  { x: -475, y: 2.0, z: 315, halfWidth: 11.0 },    // 21: West Timber Switchback
-  { x: -505, y: 1.4, z: 145, halfWidth: 11.0 },    // 22: West Alpine Hairpin Entry
-  { x: -415, y: 0.9, z: 15, halfWidth: 10.8 },     // 23: West Hairpin Apex
-  { x: -295, y: 0.8, z: 95, halfWidth: 10.8 },     // 24: Lakeside Valley S-Curve
-  { x: -245, y: 0.7, z: 255, halfWidth: 11.0 },    // 25: West Mud & Chicane
-  { x: -155, y: 0.5, z: 345, halfWidth: 11.2 },    // 26: Final Parabolica Entry
-  { x: -45, y: 0.2, z: 335, halfWidth: 11.6 },     // 27: Final Straight Launch
+  { x: 0, y: 0.0, z: 230, halfWidth: 12.4 },       // 0: rettilineo principale (ingresso)
+  { x: 0, y: 0.0, z: 0, halfWidth: 12.4 },         // 1: START / FINISH
+  { x: 0, y: 0.2, z: -275, halfWidth: 12.0 },      // 2: fine rettilineo, frenata
+  { x: 70, y: 1.8, z: -420, halfWidth: 11.4 },     // 3: curva 1 destra veloce
+  { x: 200, y: 5.0, z: -505, halfWidth: 11.0 },    // 4: salita al viadotto
+  { x: 330, y: 9.6, z: -535, halfWidth: 11.0 },    // 5: cresta del viadotto
+  { x: 505, y: 11.2, z: -492, halfWidth: 11.0 },   // 6: curva a destra in quota
+  { x: 535, y: 10.2, z: -385, halfWidth: 10.8 },   // 7: chicane sinistra
+  { x: 498, y: 8.6, z: -300, halfWidth: 10.8 },    // 8: chicane destra
+  { x: 585, y: 5.0, z: -215, halfWidth: 11.0 },    // 9: discesa
+  { x: 705, y: 2.2, z: -235, halfWidth: 11.4 },    // 10: curva veloce verso la costa
+  { x: 820, y: 1.2, z: -150, halfWidth: 11.8 },    // 11: BIVIO (costa vs gola fangosa)
+  { x: 905, y: 3.0, z: -20, halfWidth: 11.2 },     // 12: S costiera
+  { x: 880, y: 5.2, z: 125, halfWidth: 11.0 },     // 13: S costiera 2
+  { x: 945, y: 7.2, z: 255, halfWidth: 11.0 },     // 14: rettilineo delle scogliere
+  { x: 885, y: 6.4, z: 400, halfWidth: 11.0 },     // 15: curva stadio
+  { x: 765, y: 4.2, z: 505, halfWidth: 11.0 },     // 16: sweeper in discesa
+  { x: 610, y: 2.2, z: 560, halfWidth: 11.0 },     // 17: pre-immissione
+  { x: 470, y: 1.2, z: 505, halfWidth: 11.8 },     // 18: IMMISSIONE
+  { x: 335, y: 2.0, z: 610, halfWidth: 11.0 },     // 19: ingresso tornante sud
+  { x: 190, y: 3.4, z: 700, halfWidth: 10.6 },     // 20: tornante a U (corda)
+  { x: 70, y: 5.2, z: 685, halfWidth: 10.6 },      // 21: tornante a U (apice)
+  { x: 5, y: 6.8, z: 600, halfWidth: 10.8 },       // 22: uscita tornante, salita
+  { x: -120, y: 7.0, z: 590, halfWidth: 11.0 },    // 23: cresta panoramica
+  { x: -255, y: 5.4, z: 545, halfWidth: 11.0 },    // 24: foresta ovest
+  { x: -385, y: 3.4, z: 450, halfWidth: 11.0 },    // 25: sweeper in discesa
+  { x: -505, y: 2.0, z: 320, halfWidth: 11.0 },    // 26: tornante alpino (ingresso)
+  { x: -525, y: 1.3, z: 185, halfWidth: 10.6 },    // 27: tornante alpino (corda)
+  { x: -440, y: 0.9, z: 90, halfWidth: 10.4 },     // 28: tornante alpino (apice)
+  { x: -330, y: 0.8, z: 140, halfWidth: 10.6 },    // 29: S della valle
+  { x: -270, y: 0.7, z: 255, halfWidth: 11.0 },    // 30: chicane valle
+  { x: -160, y: 0.5, z: 350, halfWidth: 11.2 },    // 31: parabolica finale
+  { x: -45, y: 0.2, z: 335, halfWidth: 11.8 },     // 32: lancio verso il traguardo
 ];
+const FORK_SPLIT_NODE = 11;
+const FORK_MERGE_NODE = 18;
 
 function catmullRom(p0: number, p1: number, p2: number, p3: number, t: number): number {
   const t2 = t * t;
@@ -190,17 +198,18 @@ export const CIRCUIT_FINISH_T = CIRCUIT_SAMPLES[CIRCUIT_FINISH_SAMPLE_IDX].t;
 // ALTERNATE BRANCHING ROAD: CANYON & MUD ROUTE
 // Splits at Node 9 (idx = 9 * SUB_PER_SEG) and merges back at Node 16 (idx = 16 * SUB_PER_SEG)
 // ============================================================================
-export const CIRCUIT_ALT_SPLIT_MAIN_IDX = 9 * SUB_PER_SEG;
-export const CIRCUIT_ALT_MERGE_MAIN_IDX = 16 * SUB_PER_SEG;
+export const CIRCUIT_ALT_SPLIT_MAIN_IDX = FORK_SPLIT_NODE * SUB_PER_SEG;
+export const CIRCUIT_ALT_MERGE_MAIN_IDX = FORK_MERGE_NODE * SUB_PER_SEG;
 
 const ALT_BRANCH_NODES: TrackControlNode[] = [
   { ...CIRCUIT_SAMPLES[CIRCUIT_ALT_SPLIT_MAIN_IDX - 6].pos, halfWidth: 11.4 },
   { ...CIRCUIT_SAMPLES[CIRCUIT_ALT_SPLIT_MAIN_IDX].pos, halfWidth: 11.2 },
-  { x: 675, y: 1.5, z: 25, halfWidth: 10.4 },      // Canyon Entry
-  { x: 580, y: 0.9, z: 165, halfWidth: 10.2 },     // Deep Muddy Valley 1
-  { x: 475, y: 0.9, z: 315, halfWidth: 10.2 },     // Canyon S-Bend
-  { x: 375, y: 1.1, z: 445, halfWidth: 10.2 },     // Deep Muddy Valley 2
-  { x: 315, y: 2.3, z: 530, halfWidth: 10.6 },     // Canyon Exit Jump
+  { x: 812, y: 1.4, z: -86, halfWidth: 10.8 },     // Ingresso gola (stacco dolce dal bivio)
+  { x: 745, y: 1.2, z: -8, halfWidth: 10.4 },      // Discesa nella gola
+  { x: 655, y: 0.9, z: 72, halfWidth: 10.0 },      // Gola fangosa 1
+  { x: 606, y: 0.9, z: 185, halfWidth: 10.0 },     // Tornantino della gola
+  { x: 545, y: 1.3, z: 300, halfWidth: 10.0 },     // Gola fangosa 2
+  { x: 535, y: 2.4, z: 415, halfWidth: 10.4 },     // Salto d'uscita
   { ...CIRCUIT_SAMPLES[CIRCUIT_ALT_MERGE_MAIN_IDX].pos, halfWidth: 11.2 },
   { ...CIRCUIT_SAMPLES[CIRCUIT_ALT_MERGE_MAIN_IDX + 6].pos, halfWidth: 11.4 },
 ];
@@ -663,15 +672,15 @@ function sampleAtAltFrac(
 }
 
 export const CIRCUIT_BOOST_PADS: TrackBoostPad[] = [
-  { id: 'boost_1', ...sampleAtMainFrac(0.075, 0), radius: 3.6 },
-  { id: 'boost_2', ...sampleAtMainFrac(0.18, -2.5), radius: 3.6 },
-  { id: 'boost_3', ...sampleAtMainFrac(0.28, 2.2), radius: 3.6 },
-  { id: 'boost_4', ...sampleAtMainFrac(0.39, 2.4), radius: 3.6 },
-  { id: 'boost_5', ...sampleAtMainFrac(0.51, 0), radius: 3.6 },
-  { id: 'boost_6', ...sampleAtMainFrac(0.62, -2.4), radius: 3.6 },
+  { id: 'boost_1', ...sampleAtMainFrac(0.07, 0), radius: 3.6 },
+  { id: 'boost_2', ...sampleAtMainFrac(0.15, -2.5), radius: 3.6 },
+  { id: 'boost_3', ...sampleAtMainFrac(0.25, 2.2), radius: 3.6 },
+  { id: 'boost_4', ...sampleAtMainFrac(0.395, 2.4), radius: 3.6 },
+  { id: 'boost_5', ...sampleAtMainFrac(0.495, 0), radius: 3.6 },
+  { id: 'boost_6', ...sampleAtMainFrac(0.595, -2.4), radius: 3.6 },
   { id: 'boost_7', ...sampleAtMainFrac(0.73, 2.0), radius: 3.6 },
-  { id: 'boost_8', ...sampleAtMainFrac(0.84, -2.0), radius: 3.6 },
-  { id: 'boost_9', ...sampleAtMainFrac(0.94, 0), radius: 3.6 },
+  { id: 'boost_8', ...sampleAtMainFrac(0.8, -2.0), radius: 3.6 },
+  { id: 'boost_9', ...sampleAtMainFrac(0.895, 0), radius: 3.6 },
   { id: 'boost_alt_1', ...sampleAtAltFrac(0.18, 0), radius: 3.6 },
   { id: 'boost_alt_2', ...sampleAtAltFrac(0.50, 0), radius: 3.6 },
   { id: 'boost_alt_3', ...sampleAtAltFrac(0.80, 0), radius: 3.6 },
@@ -680,7 +689,7 @@ export const CIRCUIT_BOOST_PADS: TrackBoostPad[] = [
 export const CIRCUIT_RAMPS: TrackRampDef[] = [
   {
     id: 'ramp_start_straight',
-    ...sampleAtMainFrac(0.10, 0),
+    ...sampleAtMainFrac(0.05, 0),
     width: 8.2,
     length: 6.8,
     launchVelY: 9.4,
@@ -688,7 +697,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_viaduct',
-    ...sampleAtMainFrac(0.21, 0),
+    ...sampleAtMainFrac(0.125, 0),
     width: 8.0,
     length: 6.6,
     launchVelY: 9.2,
@@ -696,7 +705,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_north_ridge',
-    ...sampleAtMainFrac(0.30, 0),
+    ...sampleAtMainFrac(0.2, 0),
     width: 7.8,
     length: 6.5,
     launchVelY: 9.0,
@@ -704,7 +713,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_east_straight',
-    ...sampleAtMainFrac(0.42, 0),
+    ...sampleAtMainFrac(0.375, 0),
     width: 7.8,
     length: 6.4,
     launchVelY: 9.2,
@@ -712,7 +721,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_stadium_crest',
-    ...sampleAtMainFrac(0.54, 0),
+    ...sampleAtMainFrac(0.47, 0),
     width: 7.8,
     length: 6.4,
     launchVelY: 9.0,
@@ -736,7 +745,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_lakeside',
-    ...sampleAtMainFrac(0.66, 0),
+    ...sampleAtMainFrac(0.58, 0),
     width: 7.8,
     length: 6.4,
     launchVelY: 9.2,
@@ -744,7 +753,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_alpine',
-    ...sampleAtMainFrac(0.76, 0),
+    ...sampleAtMainFrac(0.77, 0),
     width: 7.8,
     length: 6.4,
     launchVelY: 9.0,
@@ -752,7 +761,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_west_valley',
-    ...sampleAtMainFrac(0.86, 0),
+    ...sampleAtMainFrac(0.925, 0),
     width: 7.8,
     length: 6.4,
     launchVelY: 9.0,
@@ -760,7 +769,7 @@ export const CIRCUIT_RAMPS: TrackRampDef[] = [
   },
   {
     id: 'ramp_final',
-    ...sampleAtMainFrac(0.95, 0),
+    ...sampleAtMainFrac(0.69, 0),
     width: 8.0,
     length: 6.6,
     launchVelY: 9.4,
@@ -774,31 +783,31 @@ export function getObstaclePropPos(obs: TrackObstacleProp, _elapsed: number): Ve
   return obs.pos;
 }
 
-// Rows of visible 3D powerup pickups along both the main Grand Prix road and the alternate Canyon/Mud route
+// Rows of visible 3D powerup pickups along both the main Alpine Grand Prix road and the alternate Canyon/Mud route
 export const CIRCUIT_ITEM_BOXES: CircuitItemBoxDef[] = [
-  { id: 'box_r1_l', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.08, -4.5).pos },
-  { id: 'box_r1_c', defaultKind: 'turbo', pos: sampleAtMainFrac(0.08, 0).pos },
-  { id: 'box_r1_r', defaultKind: 'bomb', pos: sampleAtMainFrac(0.08, 4.5).pos },
+  { id: 'box_r1_l', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.09, -4.5).pos },
+  { id: 'box_r1_c', defaultKind: 'turbo', pos: sampleAtMainFrac(0.09, 0).pos },
+  { id: 'box_r1_r', defaultKind: 'bomb', pos: sampleAtMainFrac(0.09, 4.5).pos },
 
-  { id: 'box_r2_l', defaultKind: 'shield', pos: sampleAtMainFrac(0.17, -4.2).pos },
-  { id: 'box_r2_c', defaultKind: 'lightning', pos: sampleAtMainFrac(0.17, 0).pos },
-  { id: 'box_r2_r', defaultKind: 'wrench', pos: sampleAtMainFrac(0.17, 4.2).pos },
+  { id: 'box_r2_l', defaultKind: 'shield', pos: sampleAtMainFrac(0.225, -4.2).pos },
+  { id: 'box_r2_c', defaultKind: 'lightning', pos: sampleAtMainFrac(0.225, 0).pos },
+  { id: 'box_r2_r', defaultKind: 'wrench', pos: sampleAtMainFrac(0.225, 4.2).pos },
 
-  { id: 'box_r3_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.27, -4.2).pos },
-  { id: 'box_r3_c', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.27, 0).pos },
-  { id: 'box_r3_r', defaultKind: 'shockwave', pos: sampleAtMainFrac(0.27, 4.2).pos },
+  { id: 'box_r3_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.265, -4.2).pos },
+  { id: 'box_r3_c', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.265, 0).pos },
+  { id: 'box_r3_r', defaultKind: 'shockwave', pos: sampleAtMainFrac(0.265, 4.2).pos },
 
   // Main East Coastal Highway pickups
-  { id: 'box_r4_l', defaultKind: 'bomb', pos: sampleAtMainFrac(0.38, -4.2).pos },
-  { id: 'box_r4_c', defaultKind: 'turbo', pos: sampleAtMainFrac(0.38, 0).pos },
-  { id: 'box_r4_r', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.38, 4.2).pos },
+  { id: 'box_r4_l', defaultKind: 'bomb', pos: sampleAtMainFrac(0.41, -4.2).pos },
+  { id: 'box_r4_c', defaultKind: 'turbo', pos: sampleAtMainFrac(0.41, 0).pos },
+  { id: 'box_r4_r', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.41, 4.2).pos },
 
-  { id: 'box_r5_l', defaultKind: 'wrench', pos: sampleAtMainFrac(0.47, -4.2).pos },
-  { id: 'box_r5_c', defaultKind: 'lightning', pos: sampleAtMainFrac(0.47, 0).pos },
-  { id: 'box_r5_r', defaultKind: 'shield', pos: sampleAtMainFrac(0.47, 4.2).pos },
+  { id: 'box_r5_l', defaultKind: 'wrench', pos: sampleAtMainFrac(0.44, -4.2).pos },
+  { id: 'box_r5_c', defaultKind: 'lightning', pos: sampleAtMainFrac(0.44, 0).pos },
+  { id: 'box_r5_r', defaultKind: 'shield', pos: sampleAtMainFrac(0.44, 4.2).pos },
 
-  { id: 'box_r5b_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.55, -4.1).pos },
-  { id: 'box_r5b_r', defaultKind: 'shockwave', pos: sampleAtMainFrac(0.55, 4.1).pos },
+  { id: 'box_r5b_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.52, -4.1).pos },
+  { id: 'box_r5b_r', defaultKind: 'shockwave', pos: sampleAtMainFrac(0.52, 4.1).pos },
 
   // Alternate Canyon & Mud Route high-value pickups
   { id: 'box_alt_1_l', defaultKind: 'turbo', pos: sampleAtAltFrac(0.22, -3.5).pos },
@@ -808,21 +817,21 @@ export const CIRCUIT_ITEM_BOXES: CircuitItemBoxDef[] = [
   { id: 'box_alt_3_r', defaultKind: 'bomb', pos: sampleAtAltFrac(0.72, 3.5).pos },
 
   // Post-merge Lakeside & Alpine pickups
-  { id: 'box_r6_l', defaultKind: 'shockwave', pos: sampleAtMainFrac(0.64, -4.2).pos },
-  { id: 'box_r6_c', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.64, 0).pos },
-  { id: 'box_r6_r', defaultKind: 'bomb', pos: sampleAtMainFrac(0.64, 4.2).pos },
+  { id: 'box_r6_l', defaultKind: 'shockwave', pos: sampleAtMainFrac(0.625, -4.2).pos },
+  { id: 'box_r6_c', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.625, 0).pos },
+  { id: 'box_r6_r', defaultKind: 'bomb', pos: sampleAtMainFrac(0.625, 4.2).pos },
 
-  { id: 'box_r7_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.74, -4.1).pos },
-  { id: 'box_r7_c', defaultKind: 'lightning', pos: sampleAtMainFrac(0.74, 0).pos },
-  { id: 'box_r7_r', defaultKind: 'shield', pos: sampleAtMainFrac(0.74, 4.1).pos },
+  { id: 'box_r7_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.71, -4.1).pos },
+  { id: 'box_r7_c', defaultKind: 'lightning', pos: sampleAtMainFrac(0.71, 0).pos },
+  { id: 'box_r7_r', defaultKind: 'shield', pos: sampleAtMainFrac(0.71, 4.1).pos },
 
-  { id: 'box_r8_l', defaultKind: 'wrench', pos: sampleAtMainFrac(0.83, -4.0).pos },
-  { id: 'box_r8_c', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.83, 0).pos },
-  { id: 'box_r8_r', defaultKind: 'bomb', pos: sampleAtMainFrac(0.83, 4.0).pos },
+  { id: 'box_r8_l', defaultKind: 'wrench', pos: sampleAtMainFrac(0.82, -4.0).pos },
+  { id: 'box_r8_c', defaultKind: 'homing_missile', pos: sampleAtMainFrac(0.82, 0).pos },
+  { id: 'box_r8_r', defaultKind: 'bomb', pos: sampleAtMainFrac(0.82, 4.0).pos },
 
-  { id: 'box_r9_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.92, -4.0).pos },
-  { id: 'box_r9_c', defaultKind: 'shield', pos: sampleAtMainFrac(0.92, 0).pos },
-  { id: 'box_r9_r', defaultKind: 'lightning', pos: sampleAtMainFrac(0.92, 4.0).pos },
+  { id: 'box_r9_l', defaultKind: 'turbo', pos: sampleAtMainFrac(0.94, -4.0).pos },
+  { id: 'box_r9_c', defaultKind: 'shield', pos: sampleAtMainFrac(0.94, 0).pos },
+  { id: 'box_r9_r', defaultKind: 'lightning', pos: sampleAtMainFrac(0.94, 4.0).pos },
 ];
 
 export function getStartGridSlot(slotIdx: number): { pos: Vec3; yaw: number } {

@@ -1781,6 +1781,8 @@ export interface PlayerInputStep {
 }
 
 export interface PlayerInput {
+  /** Interpolation delay (ms) this client renders remote cars with; used for lag compensation. */
+  netInterpMs?: number;
   seq?: number;
   steps?: PlayerInputStep[];
   moveX: number;
@@ -2040,6 +2042,9 @@ export interface MatchSnapshot {
   infection?: InfectionMatchState;
   hideSeek?: HideSeekMatchState;
   carChaos?: CarChaosMatchState;
+  /** Set on synthetic snapshots that only carry a binary network state frame (see netcode.ts). */
+  netOnly?: boolean;
+  netFrame?: import('./netcode.ts').NetFrame;
 }
 
 export interface RoomMember {
@@ -2078,6 +2083,28 @@ export interface RoomSummary {
   playerCount: number;
   maxPlayers: number;
   status: string;
+}
+
+export const TEAM_META = [
+  { id: 0, name: 'Squadra Corallo', color: '#FF4D6D' },
+  { id: 1, name: 'Squadra Ciano', color: '#06B6D4' },
+  { id: 2, name: 'Squadra Oro', color: '#F59E0B' },
+  { id: 3, name: 'Squadra Verde', color: '#22C55E' },
+];
+
+export interface CarGearProfile {
+  gears: number;
+  upThresholds: number[];
+}
+
+export function getCarGearProfile(modelId?: string): CarGearProfile {
+  if (modelId === 'kart') {
+    return { gears: 4, upThresholds: [0, 0.28, 0.55, 0.8, 2.0] };
+  }
+  if (modelId === 'race' || modelId === 'vortex_gt' || modelId === 'hyperion_x') {
+    return { gears: 6, upThresholds: [0, 0.19, 0.36, 0.54, 0.71, 0.87, 2.0] };
+  }
+  return { gears: 5, upThresholds: [0, 0.22, 0.43, 0.65, 0.84, 2.0] };
 }
 
 export interface FriendEntry {
@@ -2123,18 +2150,12 @@ export interface LobbyInviteEntry {
   id: string;
   roomId: string;
   roomCode: string;
-  worldId: WorldId;
   mode: RoomMode;
+  worldId: WorldId;
   fromPlayerId: string;
   fromUsername: string;
   fromSkin: CharacterSkin;
   fromWins: number;
-  createdAt: number;
+  createdAt: string;
 }
 
-export const TEAM_META = [
-  { id: 0, name: 'Squadra Corallo', color: '#FF4D6D' },
-  { id: 1, name: 'Squadra Ciano', color: '#06B6D4' },
-  { id: 2, name: 'Squadra Oro', color: '#F59E0B' },
-  { id: 3, name: 'Squadra Verde', color: '#22C55E' },
-];

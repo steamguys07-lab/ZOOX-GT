@@ -411,42 +411,93 @@ function makeGravelVergeTexture(scene: Scene): DynamicTexture {
 function makeAsphaltTexture(scene: Scene): DynamicTexture {
   const tex = new DynamicTexture('circuit_road_tex', { width: 512, height: 512 }, scene, true);
   const ctx = tex.getContext() as CanvasRenderingContext2D;
-  ctx.fillStyle = '#27303F';
+  // base catrame
+  ctx.fillStyle = '#2A313D';
   ctx.fillRect(0, 0, 512, 512);
 
-  for (let i = 0; i < 1800; i++) {
-    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.055)' : 'rgba(10,15,28,0.12)';
-    ctx.fillRect((i * 73) % 512, (i * 139) % 512, 2, 3);
+  // grana dell'asfalto (aggregato chiaro/scuro)
+  for (let i = 0; i < 4200; i++) {
+    const v = (i * 2654435761) >>> 0;
+    const x = v % 512;
+    const y = (v >>> 9) % 512;
+    ctx.fillStyle = i % 3 === 0 ? 'rgba(255,255,255,0.07)' : i % 3 === 1 ? 'rgba(8,12,22,0.16)' : 'rgba(148,163,184,0.06)';
+    ctx.fillRect(x, y, 1 + (i % 2), 1 + (i % 3 === 0 ? 1 : 0));
   }
 
-  const gLeft = ctx.createLinearGradient(110, 0, 210, 0);
-  gLeft.addColorStop(0, 'rgba(15,23,42,0)');
-  gLeft.addColorStop(0.5, 'rgba(15,23,42,0.28)');
-  gLeft.addColorStop(1, 'rgba(15,23,42,0)');
-  ctx.fillStyle = gLeft;
-  ctx.fillRect(110, 0, 100, 512);
+  // zone di usura: corsie scure dove passano le gomme + traiettoria ideale più lucida
+  for (const [cx, w] of [[150, 64], [362, 64]] as const) {
+    const g = ctx.createLinearGradient(cx - w, 0, cx + w, 0);
+    g.addColorStop(0, 'rgba(8,12,24,0)');
+    g.addColorStop(0.5, 'rgba(8,12,24,0.34)');
+    g.addColorStop(1, 'rgba(8,12,24,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(cx - w, 0, w * 2, 512);
+  }
+  const gl = ctx.createLinearGradient(196, 0, 316, 0);
+  gl.addColorStop(0, 'rgba(120,130,150,0)');
+  gl.addColorStop(0.5, 'rgba(120,130,150,0.10)');
+  gl.addColorStop(1, 'rgba(120,130,150,0)');
+  ctx.fillStyle = gl;
+  ctx.fillRect(196, 0, 120, 512);
 
-  const gRight = ctx.createLinearGradient(300, 0, 400, 0);
-  gRight.addColorStop(0, 'rgba(15,23,42,0)');
-  gRight.addColorStop(0.5, 'rgba(15,23,42,0.28)');
-  gRight.addColorStop(1, 'rgba(15,23,42,0)');
-  ctx.fillStyle = gRight;
-  ctx.fillRect(300, 0, 100, 512);
-
-  for (let y = 0; y < 512; y += 64) {
-    const col = (y / 64) % 2 === 0 ? '#DC2626' : '#F8FAFC';
+  // toppe di riparazione (variazioni di superficie)
+  const patches: [number, number, number, number, string][] = [
+    [88, 70, 70, 46, 'rgba(15,20,30,0.40)'],
+    [330, 210, 84, 38, 'rgba(60,66,80,0.34)'],
+    [120, 372, 58, 64, 'rgba(12,16,26,0.38)'],
+    [380, 452, 74, 40, 'rgba(70,76,92,0.30)'],
+  ];
+  for (const [px, py, pw, ph, col] of patches) {
     ctx.fillStyle = col;
-    ctx.fillRect(0, y, 26, 64);
-    ctx.fillRect(486, y, 26, 64);
+    ctx.fillRect(px, py, pw, ph);
+    ctx.strokeStyle = 'rgba(0,0,0,0.28)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(px + 0.5, py + 0.5, pw, ph);
   }
 
-  ctx.fillStyle = '#F8FAFC';
-  ctx.fillRect(28, 0, 8, 512);
-  ctx.fillRect(476, 0, 8, 512);
+  // crepe sottili
+  ctx.strokeStyle = 'rgba(8,10,16,0.55)';
+  ctx.lineWidth = 1;
+  for (let c = 0; c < 9; c++) {
+    let cx = 70 + ((c * 97) % 380);
+    let cy = (c * 61) % 480;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    for (let k = 0; k < 6; k++) {
+      cx += ((k * 13 + c * 7) % 17) - 8;
+      cy += 9 + ((k * 5 + c) % 8);
+      ctx.lineTo(cx, cy);
+    }
+    ctx.stroke();
+  }
 
-  ctx.fillStyle = 'rgba(241, 245, 249, 0.72)';
-  for (let y = 18; y < 512; y += 128) {
-    ctx.fillRect(251, y, 10, 68);
+  // macchie d'olio / gomma sulla linea di frenata
+  for (let o = 0; o < 6; o++) {
+    ctx.fillStyle = 'rgba(2,4,10,0.20)';
+    ctx.beginPath();
+    ctx.ellipse(170 + ((o * 71) % 180), 40 + o * 80, 12 + (o % 3) * 5, 22 + (o % 2) * 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
+  // cordoli rosso/bianchi + banda esterna
+  for (let y = 0; y < 512; y += 64) {
+    ctx.fillStyle = (y / 64) % 2 === 0 ? '#DC2626' : '#F8FAFC';
+    ctx.fillRect(0, y, 24, 64);
+    ctx.fillRect(488, y, 24, 64);
+  }
+  ctx.fillStyle = 'rgba(0,0,0,0.25)';
+  ctx.fillRect(24, 0, 3, 512);
+  ctx.fillRect(485, 0, 3, 512);
+
+  // linee di bordo continue (doppie) e centrale tratteggiata
+  ctx.fillStyle = '#F1F5F9';
+  ctx.fillRect(30, 0, 7, 512);
+  ctx.fillRect(41, 0, 2, 512);
+  ctx.fillRect(469, 0, 2, 512);
+  ctx.fillRect(475, 0, 7, 512);
+  ctx.fillStyle = 'rgba(250, 204, 21, 0.85)';
+  for (let y = 14; y < 512; y += 128) {
+    ctx.fillRect(251, y, 9, 72);
   }
 
   tex.wrapU = 1;
@@ -1451,10 +1502,10 @@ export class BabylonCircuitWorldBuilder {
 
     // 4. Sponsor Arches & Fork Choice Gantry
     const sponsorDefs = [
-      { idx: Math.floor(CIRCUIT_SAMPLES.length * 0.19), title: 'VIADOTTO TURBO', color: '#38BDF8' },
+      { idx: Math.floor(CIRCUIT_SAMPLES.length * 0.145), title: 'VIADOTTO TURBO', color: '#38BDF8' },
       { idx: Math.max(0, CIRCUIT_ALT_SPLIT_MAIN_IDX - 5), title: '< CANYON FANGO | PISTA EST >', color: '#F59E0B' },
-      { idx: Math.floor(CIRCUIT_SAMPLES.length * 0.49), title: 'SETTORE NITRO', color: '#F97316' },
-      { idx: Math.floor(CIRCUIT_SAMPLES.length * 0.77), title: 'ALPI APEX GP', color: '#22C55E' },
+      { idx: Math.floor(CIRCUIT_SAMPLES.length * 0.45), title: 'SETTORE NITRO', color: '#F97316' },
+      { idx: Math.floor(CIRCUIT_SAMPLES.length * 0.745), title: 'ALPI APEX GP', color: '#22C55E' },
     ];
     for (const sp of sponsorDefs) {
       const s = CIRCUIT_SAMPLES[sp.idx % CIRCUIT_SAMPLES.length];
@@ -1520,7 +1571,7 @@ export class BabylonCircuitWorldBuilder {
     this.mats.push(tunnelGlowMat);
     const tunnelFrames: Mesh[] = [];
     const tunnelStrips: Mesh[] = [];
-    for (const frac of [0.285, 0.30, 0.315]) {
+    for (const frac of [0.700, 0.712, 0.724]) {
       const s = CIRCUIT_SAMPLES[Math.floor(frac * CIRCUIT_SAMPLES.length) % CIRCUIT_SAMPLES.length];
       const yaw = Math.atan2(s.dir.x, s.dir.z);
       const tNode = new TransformNode(`tunnel_${frac}`, scene);
@@ -1671,23 +1722,41 @@ export class BabylonCircuitWorldBuilder {
 
     buildGrandstandAt(28, -1.8, -32, 0, 'main_1');
     buildGrandstandAt(28, -1.8, 18, 0, 'main_2');
-    buildGrandstandAt(990, -1.8, 240, 0, 'east_stadium');
-    buildGrandstandAt(785, -1.8, 590, -Math.PI * 0.25, 'southeast_1');
-    buildGrandstandAt(-235, -1.8, 625, Math.PI * 0.65, 'alpine_1');
-    buildGrandstandAt(-460, -1.8, 15, Math.PI * 0.9, 'west_hairpin');
-    buildGrandstandAt(420, -1.8, -625, -Math.PI * 0.5, 'north_viaduct');
+    // Tribune lungo il nuovo tracciato: fuori curva, rivolte verso la pista
+    const standSpots: [number, number, string][] = [
+      [0.13, 1, 'viaduct_climb'],
+      [0.30, 1, 'east_sweeper'],
+      [0.41, 1, 'coast_s'],
+      [0.64, 1, 'u_hairpin'],
+      [0.83, 1, 'alpine_hairpin'],
+      [0.955, -1, 'final_parabolica'],
+    ];
+    for (const [fr, side, tag] of standSpots) {
+      const ss = CIRCUIT_SAMPLES[Math.floor(fr * CIRCUIT_SAMPLES.length) % CIRCUIT_SAMPLES.length];
+      const off = ss.halfWidth + 17;
+      const sx = ss.pos.x + ss.right.x * side * off;
+      const sz = ss.pos.z + ss.right.z * side * off;
+      // asse locale +x deve puntare lontano dalla pista (verso l'esterno)
+      const ox = ss.right.x * side;
+      const oz = ss.right.z * side;
+      buildGrandstandAt(sx, -1.8, sz, Math.atan2(-oz, ox), tag);
+    }
 
     // Stadium floodlight towers
     const floodSpots: [number, number, number][] = [
       [26, -120, -Math.PI * 0.5],
       [-26, -120, Math.PI * 0.5],
       [26, 95, -Math.PI * 0.5],
-      [420, -548, 0],
-      [862, -245, -Math.PI * 0.5],
-      [982, 245, -Math.PI * 0.5],
-      [295, 650, Math.PI],
-      [-448, 15, Math.PI * 0.5],
     ];
+    for (const fr of [0.15, 0.36, 0.43, 0.62, 0.84, 0.95]) {
+      const fs = CIRCUIT_SAMPLES[Math.floor(fr * CIRCUIT_SAMPLES.length) % CIRCUIT_SAMPLES.length];
+      const fo = fs.halfWidth + 9;
+      floodSpots.push([
+        fs.pos.x + fs.right.x * fo,
+        fs.pos.z + fs.right.z * fo,
+        Math.atan2(-fs.right.x, -fs.right.z),
+      ]);
+    }
     const floodPoles: Mesh[] = [];
     const floodLamps: Mesh[] = [];
     floodSpots.forEach(([fx, fz, fRot], fi) => {
@@ -1739,8 +1808,8 @@ export class BabylonCircuitWorldBuilder {
     });
 
     // Main central infield alpine lake (centered cleanly in open center-right meadow)
-    const lakeCx = 315;
-    const lakeCz = -75;
+    const lakeCx = 290;
+    const lakeCz = 120;
     const shoreDisc = MeshBuilder.CreateDisc('lake_shore', { radius: 102, tessellation: isLow ? 20 : 32 }, scene);
     shoreDisc.rotation.x = Math.PI / 2;
     shoreDisc.scaling.set(1.2, 0.95, 1);
@@ -1758,17 +1827,17 @@ export class BabylonCircuitWorldBuilder {
     this.meshes.push(lakeWater);
 
     // Alpine river flowing underneath the elevated northern viaduct (around x=415, z=-585) into the lake
-    const riverStrip = MeshBuilder.CreateBox('alpine_river', { width: 36, height: 0.14, depth: 560 }, scene);
-    riverStrip.position.set(362, -1.68, -345);
-    riverStrip.rotation.y = -0.17;
+    const riverStrip = MeshBuilder.CreateBox('alpine_river', { width: 30, height: 0.14, depth: 650 }, scene);
+    riverStrip.position.set(318, -1.68, -283);
+    riverStrip.rotation.y = -0.062;
     riverStrip.material = waterMat;
     riverStrip.freezeWorldMatrix();
     this.meshes.push(riverStrip);
 
-    if (isClearOfTrack(222, -25, 18)) {
+    if (isClearOfTrack(188, 128, 18)) {
       const dock = MeshBuilder.CreateBox('lake_dock', { width: 4.8, height: 0.35, depth: 20 }, scene);
-      dock.position.set(222, -1.35, -25);
-      dock.rotation.y = Math.PI * 0.28;
+      dock.position.set(176, -1.35, 128);
+      dock.rotation.y = Math.PI * 0.5;
       dock.material = dockMat;
       dock.addLODLevel(propLodDist, null);
       dock.freezeWorldMatrix();
@@ -1780,8 +1849,8 @@ export class BabylonCircuitWorldBuilder {
       const sailWhiteMat = makeSurfaceMat('boat_sail_m', { hex: '#F8FAFC', metallic: 0.05, roughness: 0.65 });
       const boatHullMat = makeSurfaceMat('boat_hull_m', { hex: '#EF4444', metallic: 0.18, roughness: 0.5 });
       [
-        [295, -96, 0.4],
-        [345, -52, -0.7],
+        [268, 92, 0.4],
+        [335, 150, -0.7],
       ].forEach(([bx, bz, brot], bi) => {
         const boat = new TransformNode(`lake_boat_${bi}`, scene);
         boat.position.set(bx, -1.5, bz);
@@ -1917,32 +1986,37 @@ export class BabylonCircuitWorldBuilder {
 
       const houseSpecs: [number, number, number, number, number][] = [
         // [x, z, rotY, scale, variant(0..2)]
-        // NW Alpine Village (outside Turn 1 / straight)
-        [-125, -245, 0.35, 1.15, 0],
-        [-162, -272, -0.25, 1.0, 1],
-        [-108, -305, 0.9, 1.1, 2],
-        [-190, -225, 0.1, 1.25, 0],
-        // NE Ridge Cottages (outside viaduct NE)
-        [785, -545, -0.45, 1.18, 1],
-        [835, -495, 0.3, 1.05, 0],
-        [895, -555, -0.8, 1.22, 2],
-        // East Coastal Hamlet (outside East straight)
-        [1040, 65, -1.5, 1.12, 0],
-        [1055, 130, -1.3, 1.22, 1],
-        [1030, 195, -1.7, 1.04, 2],
-        [1065, 280, -1.4, 1.16, 0],
-        // South Meadow Village
-        [395, 695, 3.0, 1.18, 1],
-        [455, 715, 2.7, 1.08, 2],
-        [205, 780, 0.15, 1.2, 0],
-        [142, 795, -0.35, 1.05, 1],
-        // West Forest Lodges & Valley Farm
-        [-605, 205, 1.4, 1.18, 2],
-        [-625, 135, 1.6, 1.1, 0],
-        [-592, 62, 1.2, 1.02, 1],
-        [-505, -150, 0.7, 1.22, 0],
-        // Scenic Lakeside Boat House
-        [218, -158, -0.6, 1.05, 2],
+        // Villaggio alpino NO (fuori dal rettilineo di partenza)
+        [-130, -150, 0.35, 1.15, 0],
+        [-168, -190, -0.25, 1.0, 1],
+        [-118, -235, 0.9, 1.1, 2],
+        [-195, -120, 0.1, 1.25, 0],
+        // Borgo del viadotto nord
+        [250, -650, -0.45, 1.18, 1],
+        [305, -668, 0.3, 1.05, 0],
+        [160, -610, -0.8, 1.22, 2],
+        // Cascine della cresta nord-est
+        [660, -430, -0.45, 1.18, 1],
+        [705, -360, 0.3, 1.05, 0],
+        // Borgo costiero est
+        [1045, 55, -1.5, 1.12, 0],
+        [1060, 130, -1.3, 1.22, 1],
+        [1035, 205, -1.7, 1.04, 2],
+        [1075, 285, -1.4, 1.16, 0],
+        // Villaggio sud
+        [705, 690, 3.0, 1.18, 1],
+        [640, 715, 2.7, 1.08, 2],
+        [430, 665, 0.15, 1.2, 0],
+        [250, 800, 0.15, 1.05, 1],
+        [170, 815, -0.35, 1.12, 2],
+        // Lodge della foresta ovest e fattoria della valle
+        [-625, 245, 1.4, 1.18, 2],
+        [-648, 170, 1.6, 1.1, 0],
+        [-610, 85, 1.2, 1.02, 1],
+        [-540, -120, 0.7, 1.22, 0],
+        [-130, 730, 2.4, 1.1, 1],
+        // Rimessa barche sul lago
+        [150, 40, 1.2, 1.05, 2],
       ];
 
       const activeHouseSpecs = isLow ? houseSpecs.filter((_, idx) => idx % 2 === 0) : houseSpecs;
@@ -2108,7 +2182,7 @@ export class BabylonCircuitWorldBuilder {
           if (tx > -68 && tx < 52 && tz > -95 && tz < 65) continue;
           // Clear of alpine lake & river
           if (Math.hypot((tx - lakeCx) / 1.24, tz - lakeCz) < 114) continue;
-          if (tx > 315 && tx < 445 && tz < -120 && tz > -640) continue;
+          if (tx > 270 && tx < 370 && tz < 60 && tz > -640) continue;
           // Clear of village houses
           let nearHouse = false;
           for (let hi = 0; hi < validHouses.length; hi++) {
@@ -2253,16 +2327,17 @@ export class BabylonCircuitWorldBuilder {
 
       // Rolling Green Foothills around perimeter & meadows
       const hillSpecs: [number, number, number, number][] = [
-        [-210, -420, 95, 24],
-        [490, -760, 115, 28],
-        [980, -340, 105, 25],
-        [1080, 460, 110, 28],
-        [440, 845, 112, 26],
-        [-245, 810, 98, 24],
-        [-680, 380, 108, 26],
-        [-640, -160, 96, 22],
-        [120, -260, 64, 15],
-        [195, 340, 56, 14],
+        [-210, -300, 95, 24],
+        [250, -740, 115, 28],
+        [790, -640, 110, 26],
+        [1090, -130, 105, 25],
+        [1130, 430, 110, 28],
+        [700, 800, 112, 26],
+        [-100, 870, 98, 24],
+        [-690, 430, 108, 26],
+        [-650, -60, 96, 22],
+        [130, -210, 64, 15],
+        [230, 430, 56, 14],
       ];
       const hills: Mesh[] = [];
       hillSpecs.forEach(([hx, hz, rad, hh], idx) => {
@@ -2277,17 +2352,18 @@ export class BabylonCircuitWorldBuilder {
 
       // Rocky Canyon Cliffs & Stone Arch framing the Alternate Canyon/Mud Route
       const canyonRocks: Mesh[] = [];
-      const canyonSpots: [number, number, number][] = [
-        [618, 12, 16],
-        [698, 92, 15],
-        [525, 132, 18],
-        [612, 222, 16],
-        [435, 275, 17],
-        [515, 362, 15],
-        [335, 405, 16],
-        [418, 488, 14],
-        [275, 505, 15],
-      ];
+      const canyonSpots: [number, number, number][] = [];
+      for (let ci = 0; ci < 18; ci++) {
+        const cs = CIRCUIT_ALT_SAMPLES[Math.floor(((ci >> 1) + 0.6) * 0.1 * CIRCUIT_ALT_SAMPLES.length)];
+        if (!cs) continue;
+        const cside = ci % 2 === 0 ? 1 : -1;
+        const coff = cs.halfWidth + 13 + (ci % 3) * 3;
+        canyonSpots.push([
+          cs.pos.x + cs.right.x * cside * coff,
+          cs.pos.z + cs.right.z * cside * coff,
+          14 + (ci % 4) * 1.4,
+        ]);
+      }
       canyonSpots.forEach(([rx, rz, rsz], idx) => {
         if (!isClearOfTrack(rx, rz, rsz * 0.65)) return;
         const cliff = MeshBuilder.CreatePolyhedron(`canyon_cliff_${idx}`, { type: 1, size: rsz }, scene);
@@ -2372,11 +2448,12 @@ export class BabylonCircuitWorldBuilder {
       // Animated Wind Turbines on outer ridges
       const turbineTowers: Mesh[] = [];
       const turbinePositions: [number, number][] = [
-        [-580, -320],
-        [-575, 495],
-        [1025, -145],
-        [645, -675],
-        [595, 710],
+        [-610, -260],
+        [-625, 525],
+        [1035, -60],
+        [700, -690],
+        [610, 765],
+        [-80, -380],
       ];
       turbinePositions.forEach(([wx, wz], idx) => {
         if (!isClearOfTrack(wx, wz, 22)) return;
@@ -2408,14 +2485,13 @@ export class BabylonCircuitWorldBuilder {
       mergeChunk('c_wt_towers', turbineTowers, structLodDist + 240);
 
       // Scenic Boulders
-      const rocks: [number, number][] = [
-        [136, -242],
-        [240, -345],
-        [-134, 198],
-        [-82, -162],
-        [152, 412],
-        [720, 290],
-      ];
+      const rocks: [number, number][] = [];
+      for (let ri = 6; ri < CIRCUIT_SAMPLES.length; ri += isLow ? 40 : 22) {
+        const rs = CIRCUIT_SAMPLES[ri];
+        const rside = (ri / 22) % 2 < 1 ? 1 : -1;
+        const roff = rs.halfWidth + 19 + (ri % 5) * 2.5;
+        rocks.push([rs.pos.x + rs.right.x * rside * roff, rs.pos.z + rs.right.z * rside * roff]);
+      }
       const rockList: Mesh[] = [];
       rocks.forEach(([rx, rz], idx) => {
         if (!isClearOfTrack(rx, rz, 14)) return;
@@ -2426,6 +2502,84 @@ export class BabylonCircuitWorldBuilder {
         rockList.push(rock);
       });
       mergeChunk('c_rocks_merged', rockList, propLodDist);
+
+      // Lampioni lungo il bordo pista (pali + testa luminosa), uniti in 4 blocchi per culling
+      {
+        const nS = CIRCUIT_SAMPLES.length;
+        const lampStep = isLow ? 16 : 10;
+        const poleQ: Mesh[][] = [[], [], [], []];
+        const headQ: Mesh[][] = [[], [], [], []];
+        for (let li = 5; li < nS; li += lampStep) {
+          const ls = CIRCUIT_SAMPLES[li];
+          const lside = (li / lampStep) % 2 < 1 ? 1 : -1;
+          const lo = ls.halfWidth + 2.6;
+          const lx = ls.pos.x + ls.right.x * lside * lo;
+          const lz = ls.pos.z + ls.right.z * lside * lo;
+          const lq = Math.min(3, Math.floor((li / nS) * 4));
+          const pole = MeshBuilder.CreateCylinder(`lamp_pole_${li}`, { height: 7.4, diameter: 0.22, tessellation: 5 }, scene);
+          pole.position.set(lx, ls.pos.y + 3.7, lz);
+          pole.material = postMat;
+          poleQ[lq].push(pole);
+          const head = MeshBuilder.CreateBox(`lamp_head_${li}`, { width: 1.5, height: 0.22, depth: 0.5 }, scene);
+          head.position.set(lx - ls.right.x * lside * 0.7, ls.pos.y + 7.45, lz - ls.right.z * lside * 0.7);
+          head.rotation.y = Math.atan2(ls.right.x, ls.right.z);
+          head.material = tunnelGlowMat;
+          headQ[lq].push(head);
+        }
+        for (let q = 0; q < 4; q++) {
+          mergeChunk(`lamp_poles_q${q}`, poleQ[q], propLodDist);
+          mergeChunk(`lamp_heads_q${q}`, headQ[q], propLodDist);
+        }
+      }
+
+      // Cartelli di curva (chevron) sul lato esterno delle curve più strette
+      {
+        const nS = CIRCUIT_SAMPLES.length;
+        const chevL = new StandardMaterial('chev_l_m', scene);
+        const chevR = new StandardMaterial('chev_r_m', scene);
+        const chevTexL = makeBannerSignTexture(scene, '<<<', '#F59E0B');
+        const chevTexR = makeBannerSignTexture(scene, '>>>', '#F59E0B');
+        this.textures.push(chevTexL, chevTexR);
+        chevL.diffuseTexture = chevTexL;
+        chevR.diffuseTexture = chevTexR;
+        chevL.emissiveColor = new Color3(0.22, 0.22, 0.22);
+        chevR.emissiveColor = new Color3(0.22, 0.22, 0.22);
+        this.mats.push(chevL, chevR);
+        let lastSign = -999;
+        for (let ci = 8; ci < nS - 8; ci++) {
+          if (ci - lastSign < 14) continue;
+          const a0 = CIRCUIT_SAMPLES[ci - 6].dir;
+          const a1 = CIRCUIT_SAMPLES[ci + 6].dir;
+          const cross = a0.x * a1.z - a0.z * a1.x;
+          const turn = Math.abs(Math.atan2(cross, a0.x * a1.x + a0.z * a1.z));
+          if (turn < 0.62) continue; // solo curve > ~35°
+          lastSign = ci;
+          const cs = CIRCUIT_SAMPLES[ci];
+          // lato esterno = opposto al verso di curvatura
+          const outer = cross > 0 ? -1 : 1;
+          const co = cs.halfWidth + 4.6;
+          const cx = cs.pos.x + cs.right.x * outer * co;
+          const cz = cs.pos.z + cs.right.z * outer * co;
+          const cNode = new TransformNode(`chev_${ci}`, scene);
+          cNode.position.set(cx, cs.pos.y, cz);
+          cNode.rotation.y = Math.atan2(cs.dir.x, cs.dir.z);
+          this.nodes.push(cNode);
+          for (const px of [-1.4, 1.4]) {
+            const leg = MeshBuilder.CreateCylinder(`chev_leg_${ci}_${px}`, { height: 2.6, diameter: 0.16, tessellation: 5 }, scene);
+            leg.position.set(px, 1.3, 0);
+            leg.material = postMat;
+            leg.parent = cNode;
+            this.meshes.push(leg);
+          }
+          for (const fd of [-1, 1] as const) {
+            const q = createBannerSignQuad(`chev_q_${ci}_${fd}`, 4.4, 1.1, fd, scene);
+            q.position.set(0, 2.5, fd * 0.06);
+            q.material = cross > 0 ? chevL : chevR;
+            q.parent = cNode;
+            this.meshes.push(q);
+          }
+        }
+      }
 
       // Distant Snow-Capped Alpine Mountain Ring framing the expanded 2850m horizon
       const mtnQuads: Mesh[][] = [[], [], [], []];
